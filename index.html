@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Локальный анализ времени кадра. Сравнение двух игровых замеров без отправки файлов на сервер.">
+  <title>FrameScope — анализ времени кадра</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23131313'/%3E%3Cpath d='M4 20h6l4-13 5 19 4-10h5' stroke='%23eee' fill='none' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="core.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#trace">Перейти к графику</a>
+  <div class="shell">
+    <header class="mast">
+      <div class="wordmark"><svg width="37" height="31" viewBox="0 0 37 31" fill="none" aria-hidden="true"><path d="M1 22h7l5-17 6 22 5-13h12" stroke="currentColor" stroke-width="2.7" stroke-linejoin="round"/><path d="M29 5h7v5" stroke="currentColor" stroke-width="1.2"/></svg><h1>FrameScope</h1></div>
+      <span class="mastline"></span>
+      <div class="mast-end"><span class="offline"><span aria-hidden="true">◉</span> Локальный режим</span><button class="plain-btn" id="demo" type="button">Загрузить демо</button></div>
+    </header>
+    <main>
+      <noscript><p class="notice">Чтобы рассчитать показатели прямо на устройстве, включите JavaScript.</p></noscript>
+      <div class="intro"><div><p class="category">Анализ производительности</p><h2>Сравнение замеров</h2></div><p class="mode-note" id="mode-note">Подготовка данных…</p></div>
+      <div class="workspace">
+        <section class="trace" id="trace" aria-labelledby="trace-title">
+          <div class="trace-head"><div class="section-title"><svg aria-hidden="true" width="21" height="20" viewBox="0 0 22 20"><path d="M1 11h4l3-7 4 12 3-6h6" fill="none" stroke="currentColor" stroke-width="1.7"/></svg><h3 id="trace-title">Время кадра</h3></div><div class="target"><label for="budget">Цель</label><select id="budget"><option>60 FPS</option><option>120 FPS</option><option>144 FPS</option><option>165 FPS</option><option>240 FPS</option></select></div></div>
+          <div class="plot">
+            <div class="axis-title">Миллисекунды</div>
+            <svg id="chart" role="img" aria-labelledby="chart-desc"><title id="chart-desc">График времени кадра</title></svg>
+            <div class="legend"><span><i class="leg-a"></i>A · База</span><span><i class="leg-b"></i>B · Сравнение</span><span><i class="leg-budget"></i><b id="budget-value">16,67 мс</b></span></div>
+          </div>
+          <div class="cursor"><label for="cursor-time">Курсор</label><input id="cursor-time" type="range" min="0" max="1000" step="1" value="0" aria-label="Время на графике"><output id="cursor-output" for="cursor-time">—</output></div>
+        </section>
+        <aside class="captures" aria-labelledby="captures-title">
+          <div class="section-title"><h3 id="captures-title">Исходные файлы</h3></div>
+          <div class="file-tray" data-slot="0"><div class="tray-top"><span class="run-key run-a">A</span><span>Базовый замер</span></div><strong id="name-a" class="fname">—</strong><small id="meta-a">—</small><button type="button" class="file-btn" id="pick-a" aria-label="Выбрать CSV для базового замера A">Выбрать CSV <span>↗</span></button><input id="file-a" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden></div>
+          <div class="file-tray" data-slot="1"><div class="tray-top"><span class="run-key run-b">B</span><span>Замер для сравнения</span></div><strong id="name-b" class="fname">—</strong><small id="meta-b">—</small><button type="button" class="file-btn" id="pick-b" aria-label="Выбрать CSV для замера B">Выбрать CSV <span>↗</span></button><input id="file-b" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden></div>
+          <p class="micro">Перетащите CSV одного процесса и одной цепочки вывода (swapchain). Данные не покидают устройство.</p>
+        </aside>
+      </div>
+      <p class="notice" role="alert" id="notice" hidden></p>
+      <div class="sr" id="status" role="status" aria-live="polite"></div>
+      <section class="results" aria-labelledby="results-title">
+        <div class="results-head"><div class="section-title"><h3 id="results-title">Результаты</h3></div><button id="export" class="plain-btn" type="button">Скачать CSV <span aria-hidden="true">↓</span></button></div>
+        <div class="readouts" id="readouts" aria-label="Основные показатели"></div>
+        <div class="table-wrap"><table><caption class="sr">Таблица показателей двух замеров</caption><thead><tr><th scope="col">Показатель</th><th scope="col">A · База</th><th scope="col">B · Сравнение</th><th scope="col">B − A</th></tr></thead><tbody id="metrics"></tbody></table></div>
+      </section>
+      <details class="guide"><summary>Формат CSV и методика расчёта</summary><div class="guide-body"><div><h4>Как загрузить замер</h4><p>Одна строка на кадр. Подойдёт колонка <code>FrameTimeMs</code> или <code>MsBetweenPresents</code> с длительностью в миллисекундах. Список из одного столбца без заголовка тоже читается как миллисекунды. Разделитель: запятая, точка с запятой или табуляция.</p><pre>FrameTimeMs
+6.4
+7.1
+18.6</pre></div><div><h4>Как читать числа</h4><p>Средний FPS: 1000 / среднее время кадра в мс. Для 1% и 0,1% low берём самые долгие кадры (округляя их количество вверх) и так же переводим среднее в FPS. На коротких записях low нестабилен.</p><p>P95 и P99: процентили с линейной интерполяцией. Чем ниже, тем лучше. Пороговые счётчики не доказывают причину фриза; сравнивайте записи одной сцены и длительности.</p></div></div></details>
+    </main>
+    <footer><span>FrameScope</span><span>Без сети и регистрации</span></footer>
+  </div>
+</body>
+</html>
