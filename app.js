@@ -1,11 +1,12 @@
 /* FrameScope: local display only. All captures live in this tab's memory. */
 (function () {
+  function init(){
   'use strict';
   const $ = id => document.getElementById(id);
   const runs = [null, null], version = [0, 0];
   const keys = ['a','b'];
   const ns = 'http://www.w3.org/2000/svg';
-  const limitBytes = 16 * 1024 * 1024;
+  const limitBytes = 32 * 1024 * 1024;
   const dict = [
     ['meanFps','Средний FPS','FPS',1,1], ['low1Fps','1% low','FPS',1,1],
     ['low01Fps','0,1% low','FPS',1,1], ['medianMs','Медиана','мс',2,-1],
@@ -23,13 +24,59 @@
   const tone = (d,dir) => !dir || !Number.isFinite(d) || Math.abs(d)<1e-8 ? 'neutral' : d*dir>0 ? 'good' : 'bad';
   const status = text => {$('status').textContent=text;};
   const fail = text => {const e=$('notice');e.hidden=!text;e.textContent=text;};
-  let demo = false, geom = null;
+  let demo = false, geom = null, reportInvalid = false;
   let core = globalThis.FrameScope;
-  function makeRun(frames,name,skipped,field) {
+  function makeRun(frames,name,skipped,field,source='csv') {
     const s=core.summarize(frames);
     let elapsed=0; const times=new Float64Array(frames.length);
     for(let i=0;i<frames.length;i++){elapsed+=frames[i];times[i]=elapsed;}
-    return {frames,times,name,skipped,field,s};
+    return {frames:Float64Array.from(frames),times,name,skipped,field,s,source};
+  }
+  // Copy normalized report data into a bounded byte buffer before UTF-8 decoding.
+  function decodeCapture(entry,letter) {
+    if(!entry||typeof entry!=='object'||Array.isArray(entry)||
+       typeof entry.name!=='string'||!entry.name.trim()||entry.name.length>256||
+       typeof entry.base64!=='string'||!entry.base64)
+      throw new Error('В записи '+letter+' отсутствует название или CSV.');
+    const encoded=entry.base64;
+    if(encoded.length>Math.ceil(limitBytes/3)*4)
+      throw new Error('Размер записи '+letter+' превышает 32 МиБ.');
+    if(encoded.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))
+      throw new Error('Повреждён Base64 записи '+letter+'.');
+    let bytes;
+    try{
+      const binary=atob(encoded);
+      if(binary.length>limitBytes)throw new RangeError();
+      bytes=new Uint8Array(binary.length);
+      for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+    }catch(error){throw new Error('Не удалось декодировать запись '+letter+' (лимит 32 МиБ).');}
+    let text;
+    try{text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}
+    catch(error){throw new Error('В записи '+letter+' некорректная кодировка UTF-8.');}
+    const p=core.parseCsv(text,{allowHeaderless:false});
+    return makeRun(p.frames,entry.name.trim(),p.skipped,p.field,'capture');
+  }
+  function loadCapture(capture){
+    version[0]++;version[1]++;demo=false;runs[0]=runs[1]=null;
+    $('cursor-time').value=0;
+    try {
+      if(!capture||typeof capture!=='object'||Array.isArray(capture))
+        throw new Error('Некорректный формат отчёта.');
+      // Commit the pair only when both captured records are valid.
+      const a=decodeCapture(capture.a,'A'),b=decodeCapture(capture.b,'B');
+      runs[0]=a;runs[1]=b;reportInvalid=false;render();
+      status('Открыты две сохранённые записи.');
+    }catch(error){
+      reportInvalid=true;render();
+      fail('Не удалось открыть сессию: '+(error&&error.message?error.message:'Некорректные данные.')+' Выберите два CSV вручную.');
+    }
+  }
+  function startReport(){
+    // The Rust runner supplies the report before this script. Don't retain large strings.
+    if(!Object.hasOwn(globalThis,'FRAMESCOPE_CAPTURE')){loadDemo();return;}
+    const capture=globalThis.FRAMESCOPE_CAPTURE;
+    try{delete globalThis.FRAMESCOPE_CAPTURE;}catch(_){}
+    loadCapture(capture);
   }
   function demoSignal(n,channel) {
     let seed=channel?238761:763906;
@@ -50,28 +97,31 @@
   function loadDemo(){
     if(!demo&&runs.some(Boolean)&&!window.confirm('Заменить загруженные замеры демонстрационными? Исходные файлы не изменятся.'))return;
     version[0]++;version[1]++;fail('');
-    runs[0]=makeRun(demoSignal(2800,0),'Конфигурация A',0,'синтетика');
-    runs[1]=makeRun(demoSignal(3350,1),'Конфигурация B',0,'синтетика');
-    demo=true;$('cursor-time').value=0;render();status('Загружены два синтетических замера.');
+    runs[0]=makeRun(demoSignal(2800,0),'Конфигурация A',0,'синтетика','demo');
+    runs[1]=makeRun(demoSignal(3350,1),'Конфигурация B',0,'синтетика','demo');
+    demo=true;reportInvalid=false;$('cursor-time').value=0;render();status('Загружены два синтетических замера.');
   }
   async function importFile(slot,file) {
     if(!file)return;
     const stamp=++version[slot], letter=keys[slot].toUpperCase();
     fail('');status('Читаю замер '+letter+'…');
     try {
-      if(file.size>limitBytes)throw new Error('Ограничение файла: 16 МиБ.');
+      if(file.size>limitBytes)throw new Error('Ограничение файла: 32 МиБ.');
       const text=await file.text();if(stamp!==version[slot])return;
       const p=core.parseCsv(text,{allowHeaderless:true});
       const run=makeRun(p.frames,file.name,p.skipped,p.field);
       if(demo){runs[0]=null;runs[1]=null;demo=false;}
-      runs[slot]=run;$('cursor-time').value=0;render();status('Замер '+letter+' загружен.');
+      runs[slot]=run;reportInvalid=false;$('cursor-time').value=0;render();status('Замер '+letter+' загружен.');
     }catch(error){if(stamp!==version[slot])return;fail('Замер '+letter+' не загружен. '+(error&&error.message?error.message:'Не удалось прочитать файл.')+' Предыдущие данные сохранены.');}
   }
   function render() {
-    fail('');$('mode-note').textContent=demo?'Демо: два синтетических замера':'Локальные данные · '+runs.filter(Boolean).length+' из 2 замеров';
+    fail('');
+    const captured=runs.every(r=>r?.source==='capture');
+    $('session-summary').hidden=!captured;
+    $('mode-note').textContent=demo?'Демо: два синтетических замера':captured?'Сессия захвата · две записи':reportInvalid?'Сессия захвата · недоступна':'Локальные CSV · '+runs.filter(Boolean).length+' из 2 замеров';
     runs.forEach((r,i)=>{
       const k=keys[i];$('name-'+k).textContent=r?r.name:'Замер не загружен';
-      $('meta-'+k).textContent=r?fmt(r.s.count,0)+' кадров · '+fmt(r.s.durationMs/1000,1)+' с'+(r.skipped?' · пропущено: '+fmt(r.skipped,0):''):'CSV с длительностью кадров';
+      $('meta-'+k).textContent=r?fmt(r.s.count,0)+' кадров · '+fmt(r.s.durationMs/1000,1)+' с'+(r.source==='capture'?' · Запись':'')+(r.skipped?' · пропущено: '+fmt(r.skipped,0):''):'CSV с длительностью кадров';
       $('name-'+k).title=r?r.name:'';
     });
     const body=$('metrics');body.replaceChildren();
@@ -170,5 +220,8 @@
   $('chart').addEventListener('pointermove',e=>{if(!geom||e.pointerType==='touch')return;const b=$('chart').getBoundingClientRect(),nx=(e.clientX-b.left-geom.left)/(geom.w-geom.left-geom.right);$('cursor-time').value=Math.round(Math.max(0,Math.min(1,nx))*1000);updateCursor();});
   if('ResizeObserver' in window)new ResizeObserver(()=>{if(geom)draw();}).observe($('chart'));
   else window.addEventListener('resize',draw);
-  loadDemo();
+  startReport();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});
+  else init();
 })();

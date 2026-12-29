@@ -43,7 +43,7 @@ test('bad numeric values, incomplete rows and excess columns are counted', () =>
   assert.deepEqual(r.frames,[16,10]); assert.equal(r.skipped,9);
 });
 test('rejects empty/empty-data, invalid quoting and excessive input', () => {
-  for(const csv of ['', '\ufeff', 'FrameTime\n', 'FrameTime\nN/A\n', 'name,FrameTime\n"oops,12', 'name,FrameTime\n"done"x,14', 'a'.repeat(16*1024*1024+1)]) assert.throws(()=>parseCsv(csv));
+  for(const csv of ['', '\ufeff', 'FrameTime\n', 'FrameTime\nN/A\n', 'name,FrameTime\n"oops,12', 'name,FrameTime\n"done"x,14', 'a'.repeat(32*1024*1024+1)]) assert.throws(()=>parseCsv(csv));
 });
 test('source arrays are untouched; metrics are duration-weighted and use interpolated percentiles', () => {
   const frames=Object.freeze([40,20,10,30]);
@@ -66,7 +66,7 @@ test('undefined metrics and nonfinite/invalid inputs are rejected', () => {
   for(const f of [[],[NaN],[Infinity],[0],[-1],['10'],Array(3),[Number.MAX_VALUE, Number.MAX_VALUE],[Number.MIN_VALUE]]) assert.throws(()=>summarize(f));
 });
 test('parser enforces row and column limits', () => {
-  assert.throws(()=>parseCsv('FrameTime\n'+'1\n'.repeat(500001)));
+  assert.throws(()=>parseCsv('FrameTime\n'+'1\n'.repeat(2_000_001)));
   assert.throws(()=>parseCsv(Array(257).fill('X').join(',')+',FrameTime\n1'));
 });
 
@@ -93,4 +93,19 @@ test('mixed-run checking remembers known identities across empty ones', () => {
 test('equivalent explicit identity columns agree whenever both are present', () => {
   assert.deepEqual(parseCsv('ProcessID,pid,FrameTime\n1,1,16\n,1,17').frames,[16,17]);
   assert.throws(()=>parseCsv('ProcessID,pid,FrameTime\n1,2,16'), /одн(?:ого|у)/i);
+});
+
+
+test('supports up to two million compact normalized frame records', () => {
+  const csv='FrameTimeMs\n'+'8.250001\n'.repeat(2_000_000);
+  const parsed=parseCsv(csv);
+  assert.equal(parsed.frames.length,2_000_000);
+  assert.equal(parsed.skipped,0);
+  const summary=summarize(parsed.frames);
+  assert.ok(Math.abs(summary.meanFps-1000/8.250001)<1e-6);
+  assert.equal(summary.maxMs,8.250001);
+  assert.throws(()=>parseCsv(csv+'8.25\n'),/2 000 000/);
+});
+test('caps long capture payload and keeps invalid input bounded', () => {
+  assert.throws(()=>parseCsv('a'.repeat(32*1024*1024+1)),/32/);
 });

@@ -1,11 +1,11 @@
-name: Core tests
+name: FrameScope checks
 on:
   push:
   pull_request:
 permissions:
   contents: read
 jobs:
-  test:
+  dashboard:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -13,3 +13,10 @@ jobs:
         with:
           node-version: '24'
       - run: npm test
+  native:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustc --version
+      - run: cargo test --manifest-path native/Cargo.toml --locked
+      - run: cargo build --manifest-path native/Cargo.toml --locked --release

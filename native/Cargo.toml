@@ -1,0 +1,20 @@
+[package]
+name = "framescope-core"
+version = "0.2.0"
+edition = "2021"
+rust-version = "1.80"
+description = "Local manual PresentMon recording and offline report generation"
+default-run = "framescope-core"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "framescope-core"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

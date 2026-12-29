@@ -9,8 +9,8 @@
 })(globalThis, function () {
   'use strict';
 
-  const MAX_CHARS = 16 * 1024 * 1024;
-  const MAX_ROWS = 500000;
+  const MAX_CHARS = 32 * 1024 * 1024;
+  const MAX_ROWS = 2000000;
   const MAX_COLUMNS = 256;
   const MAX_CELL_CHARS = 256 * 1024;
   const NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
@@ -96,7 +96,7 @@
 
   function parseCsv(text, {allowHeaderless = false} = {}) {
     if (typeof text !== 'string') throw TypeError('Нужен текст CSV.');
-    if (text.length > MAX_CHARS) throw RangeError('Лимит: 16 млн символов CSV (16 Mi).');
+    if (text.length > MAX_CHARS) throw RangeError('Лимит: 32 Ми символов CSV.');
     if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
     const delimiter = sniff(text);
     const frames = [];
@@ -122,7 +122,7 @@
           index = 0; field = '(ms)';
         } else throw Error('Не найден столбец FrameTimeMs, Frame Time (ms), Frame Time (s) или MsBetweenPresents. FPS и метки времени не подходят.');
       }
-      if (++rows > MAX_ROWS) throw RangeError('Лимит: 500 000 строк данных.');
+      if (++rows > MAX_ROWS) throw RangeError('Лимит: 2 000 000 строк данных.');
       const ms = row.length === width ? readNumber(row[index], delimiter !== ',') * scale : NaN;
       if (!Number.isFinite(ms) || ms <= 0) skipped++;
       else {
@@ -143,7 +143,7 @@
 
   function summarize(frames) {
     if (!Array.isArray(frames) || !frames.length || frames.length > MAX_ROWS) {
-      throw RangeError('Нужно от 1 до 500 000 кадров.');
+      throw RangeError('Нужно от 1 до 2 000 000 кадров.');
     }
     const count = frames.length;
     let durationMs = 0, over33Count = 0, over50Count = 0;
@@ -155,7 +155,7 @@
     }
     const meanFps = 1000 / (durationMs / count);
     if (!Number.isFinite(durationMs) || !Number.isFinite(meanFps)) throw RangeError('Значения вне числового диапазона.');
-    const sorted = frames.slice().sort((a, b) => a - b);
+    const sorted = Float64Array.from(frames).sort();
     function quantile(p) {
       const position = (count - 1) * p;
       const lo = Math.floor(position), hi = Math.ceil(position);

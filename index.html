@@ -22,6 +22,7 @@
     <main>
       <noscript><p class="notice">Чтобы рассчитать показатели прямо на устройстве, включите JavaScript.</p></noscript>
       <div class="intro"><div><p class="category">Анализ производительности</p><h2>Сравнение замеров</h2></div><p class="mode-note" id="mode-note">Подготовка данных…</p></div>
+      <div class="session-bar" id="session-summary" hidden><div class="session-label"><span aria-hidden="true" class="session-dot"></span><strong>Сохранённые записи</strong><span>PresentMon / локальный отчёт</span></div><p>Для сопоставимого результата повторяйте одну сцену при одинаковых условиях. Анализ не измеряет FPS сам.</p></div>
       <div class="workspace">
         <section class="trace" id="trace" aria-labelledby="trace-title">
           <div class="trace-head"><div class="section-title"><svg aria-hidden="true" width="21" height="20" viewBox="0 0 22 20"><path d="M1 11h4l3-7 4 12 3-6h6" fill="none" stroke="currentColor" stroke-width="1.7"/></svg><h3 id="trace-title">Время кадра</h3></div><div class="target"><label for="budget">Цель</label><select id="budget"><option>60 FPS</option><option>120 FPS</option><option>144 FPS</option><option>165 FPS</option><option>240 FPS</option></select></div></div>
@@ -36,7 +37,7 @@
           <div class="section-title"><h3 id="captures-title">Исходные файлы</h3></div>
           <div class="file-tray" data-slot="0"><div class="tray-top"><span class="run-key run-a">A</span><span>Базовый замер</span></div><strong id="name-a" class="fname">—</strong><small id="meta-a">—</small><button type="button" class="file-btn" id="pick-a" aria-label="Выбрать CSV для базового замера A">Выбрать CSV <span>↗</span></button><input id="file-a" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden></div>
           <div class="file-tray" data-slot="1"><div class="tray-top"><span class="run-key run-b">B</span><span>Замер для сравнения</span></div><strong id="name-b" class="fname">—</strong><small id="meta-b">—</small><button type="button" class="file-btn" id="pick-b" aria-label="Выбрать CSV для замера B">Выбрать CSV <span>↗</span></button><input id="file-b" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden></div>
-          <p class="micro">Перетащите CSV одного процесса и одной цепочки вывода (swapchain). Данные не покидают устройство.</p>
+          <p class="micro">Откройте две сохранённые записи PresentMon или перетащите CSV одного процесса и одной цепочки вывода. Данные не покидают устройство.</p>
         </aside>
       </div>
       <p class="notice" role="alert" id="notice" hidden></p>
@@ -46,7 +47,7 @@
         <div class="readouts" id="readouts" aria-label="Основные показатели"></div>
         <div class="table-wrap"><table><caption class="sr">Таблица показателей двух замеров</caption><thead><tr><th scope="col">Показатель</th><th scope="col">A · База</th><th scope="col">B · Сравнение</th><th scope="col">B − A</th></tr></thead><tbody id="metrics"></tbody></table></div>
       </section>
-      <details class="guide"><summary>Формат CSV и методика расчёта</summary><div class="guide-body"><div><h4>Как загрузить замер</h4><p>Одна строка на кадр. Подойдёт колонка <code>FrameTimeMs</code> или <code>MsBetweenPresents</code> с длительностью в миллисекундах. Список из одного столбца без заголовка тоже читается как миллисекунды. Разделитель: запятая, точка с запятой или табуляция.</p><pre>FrameTimeMs
+      <details class="guide"><summary>Запись, формат CSV и методика расчёта</summary><div class="guide-body"><div><h4>Как записать игру</h4><p>В приложении FrameScope нажмите <b>Play</b>, играйте, затем нажмите <b>Stop</b>. Повторите запись для сравнения. Выберите разные записи в списках A и B и нажмите «Сравнить A и B».</p><h4>Как загрузить CSV</h4><p>Лимит на одну запись для анализа: 2 млн кадров, 32 МиБ.</p><p>Одна строка на кадр. Подойдёт колонка <code>FrameTimeMs</code> или <code>MsBetweenPresents</code> с длительностью в миллисекундах. Список из одного столбца без заголовка тоже читается как миллисекунды. Разделитель: запятая, точка с запятой или табуляция.</p><pre>FrameTimeMs
 6.4
 7.1
 18.6</pre></div><div><h4>Как читать числа</h4><p>Средний FPS: 1000 / среднее время кадра в мс. Для 1% и 0,1% low берём самые долгие кадры (округляя их количество вверх) и так же переводим среднее в FPS. На коротких записях low нестабилен.</p><p>P95 и P99: процентили с линейной интерполяцией. Чем ниже, тем лучше. Пороговые счётчики не доказывают причину фриза; сравнивайте записи одной сцены и длительности.</p></div></div></details>
