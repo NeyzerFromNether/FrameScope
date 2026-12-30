@@ -60,4 +60,4 @@ Install the Rust MSVC toolchain and Visual Studio C++ Build Tools, then run `.u
 
 ## Project goal
 
-A small practical developer tool built for a portfolio using AI-assisted development and reviewed against tests. The focus is reproducible measurement, useful visualization and straightforward deployment.
+FrameScope focuses on reproducible performance measurements, practical frame-time visualization, and straightforward deployment with a lightweight Windows recorder.
